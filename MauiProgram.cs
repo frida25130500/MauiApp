@@ -11,10 +11,12 @@ public static class MauiProgram
 			.UseMauiApp<App>()
 			.ConfigureFonts(fonts =>
 			{
-				fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
-				fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
+				// fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
 			});
 
+				// Inyección de dependencias
+		builder.Services.AddSingleton<ViewModels.MainViewModel>();
+		builder.Services.AddSingleton<Views.MainPage>();
 #if DEBUG
 		builder.Logging.AddDebug();
 #endif
