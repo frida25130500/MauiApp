@@ -8,21 +8,21 @@ namespace MiPrimeraApp.ViewModels;
 public class MainViewModel : INotifyPropertyChanged
 {
 	private string _display = "0";
-	private string _expression = "";
-	private double _acumulado;
-	private string? _operador;
-	private bool _nuevaEntrada = true;
+	private string _expression = "Desde: Celsius";
+	private string _unit = "C";
+	private string _celsius = "0 °C";
+	private string _fahrenheit = "32 °F";
+	private string _kelvin = "273.15 K";
+	private string _rankine = "491.67 °R";
 
 	public MainViewModel()
 	{
-		DigitCommand = new Command<string>(OnDigit);
-		DecimalCommand = new Command(OnDecimal);
-		OperatorCommand = new Command<string>(OnOperator);
-		EqualsCommand = new Command(OnEquals);
-		ClearCommand = new Command(OnClear);
-		BackspaceCommand = new Command(OnBackspace);
-		PercentCommand = new Command(OnPercent);
-		ToggleSignCommand = new Command(OnToggleSign);
+		DigitCommand = new Command<string>(d => AddDigit(d));
+		DecimalCommand = new Command(() => { if (!Display.Contains('.')) Display += "."; Update(); });
+		ToggleSignCommand = new Command(() => { Display = Display.StartsWith("-") ? Display[1..] : "-" + Display; Update(); });
+		BackspaceCommand = new Command(Backspace);
+		ClearCommand = new Command(() => { Display = "0"; Update(); });
+		UnitCommand = new Command<string>(u => SetUnit(u));
 	}
 
 	public string Display
@@ -37,112 +37,112 @@ public class MainViewModel : INotifyPropertyChanged
 		set { if (_expression != value) { _expression = value; OnPropertyChanged(); } }
 	}
 
+	public string Celsius
+	{
+		get => _celsius;
+		set { if (_celsius != value) { _celsius = value; OnPropertyChanged(); } }
+	}
+
+	public string Fahrenheit
+	{
+		get => _fahrenheit;
+		set { if (_fahrenheit != value) { _fahrenheit = value; OnPropertyChanged(); } }
+	}
+
+	public string Kelvin
+	{
+		get => _kelvin;
+		set { if (_kelvin != value) { _kelvin = value; OnPropertyChanged(); } }
+	}
+
+	public string Rankine
+	{
+		get => _rankine;
+		set { if (_rankine != value) { _rankine = value; OnPropertyChanged(); } }
+	}
+
 	public ICommand DigitCommand { get; }
 	public ICommand DecimalCommand { get; }
-	public ICommand OperatorCommand { get; }
-	public ICommand EqualsCommand { get; }
-	public ICommand ClearCommand { get; }
-	public ICommand BackspaceCommand { get; }
-	public ICommand PercentCommand { get; }
 	public ICommand ToggleSignCommand { get; }
+	public ICommand BackspaceCommand { get; }
+	public ICommand ClearCommand { get; }
+	public ICommand UnitCommand { get; }
 
-	private double Valor => double.Parse(Display, CultureInfo.InvariantCulture);
-	private static string Formato(double v) => v.ToString("G12", CultureInfo.InvariantCulture);
-
-	private void OnDigit(string? d)
+	private void AddDigit(string? d)
 	{
-		if (d is null) return;
-		if (Display == "Error") OnClear();
-		if (_nuevaEntrada || Display == "0") { Display = d; _nuevaEntrada = false; }
+		if (d is null || Display.Length >= 12) return;
+
+		if (Display == "0") Display = d;
+		else if (Display == "-0") Display = "-" + d;
 		else Display += d;
+
+		Update();
 	}
 
-	private void OnDecimal()
+	private void Backspace()
 	{
-		if (Display == "Error") OnClear();
-		if (_nuevaEntrada) { Display = "0."; _nuevaEntrada = false; }
-		else if (!Display.Contains('.')) Display += ".";
+		if (Display.Length <= 1 || (Display.Length == 2 && Display.StartsWith("-")))
+			Display = "0";
+		else
+			Display = Display[..^1];
+
+		Update();
 	}
 
-	private void OnOperator(string? op)
+	private void SetUnit(string? unit)
 	{
-		if (op is null || Display == "Error") return;
+		if (unit is null) return;
 
-		if (_operador is null)
+		_unit = unit;
+		Expression = unit switch
 		{
-			_acumulado = Valor;
-		}
-		else if (!_nuevaEntrada)
+			"C" => "Desde: Celsius",
+			"F" => "Desde: Fahrenheit",
+			"K" => "Desde: Kelvin",
+			_ => "Desde: Rankine"
+		};
+		Update();
+	}
+
+	private void Update()
+	{
+		if (!double.TryParse(Display, NumberStyles.Float, CultureInfo.InvariantCulture, out double valor))
 		{
-			var r = Calcular(_acumulado, Valor, _operador);
-			if (r is null) { MostrarError(); return; }
-			_acumulado = r.Value;
-			Display = Formato(_acumulado);
+			Show("—");
+			return;
 		}
 
-		_operador = op;
-		Expression = $"{Formato(_acumulado)} {op}";
-		_nuevaEntrada = true;
+		// Todo se pasa primero a Celsius
+		double c = _unit switch
+		{
+			"C" => valor,
+			"F" => (valor - 32) * 5 / 9,
+			"K" => valor - 273.15,
+			_ => (valor - 491.67) * 5 / 9
+		};
+
+		if (c < -273.15)
+		{
+			Show("Valor inválido");
+			return;
+		}
+
+		Celsius = Format(c) + " °C";
+		Fahrenheit = Format(c * 9 / 5 + 32) + " °F";
+		Kelvin = Format(c + 273.15) + " K";
+		Rankine = Format((c + 273.15) * 9 / 5) + " °R";
 	}
 
-	private void OnEquals()
+	private void Show(string texto)
 	{
-		if (_operador is null || Display == "Error") return;
-
-		var derecha = Valor;
-		var r = Calcular(_acumulado, derecha, _operador);
-		if (r is null) { MostrarError(); return; }
-
-		Expression = $"{Formato(_acumulado)} {_operador} {Formato(derecha)} =";
-		Display = Formato(r.Value);
-		_operador = null;
-		_nuevaEntrada = true;
+		Celsius = texto;
+		Fahrenheit = texto;
+		Kelvin = texto;
+		Rankine = texto;
 	}
 
-	private void OnClear()
-	{
-		Display = "0";
-		Expression = "";
-		_acumulado = 0;
-		_operador = null;
-		_nuevaEntrada = true;
-	}
-
-	private void OnBackspace()
-	{
-		if (_nuevaEntrada || Display == "Error") return;
-		Display = Display.Length > 1 && !(Display.Length == 2 && Display[0] == '-')
-			? Display[..^1]
-			: "0";
-	}
-
-	private void OnPercent()
-	{
-		if (Display == "Error") return;
-		Display = Formato(Valor / 100);
-		_nuevaEntrada = true;
-	}
-
-	private void OnToggleSign()
-	{
-		if (Display == "Error" || Display == "0") return;
-		Display = Display.StartsWith('-') ? Display[1..] : "-" + Display;
-	}
-
-	private static double? Calcular(double a, double b, string op) => op switch
-	{
-		"+" => a + b,
-		"−" or "-" => a - b,
-		"×" => a * b,
-		"÷" => b == 0 ? null : a / b,
-		_ => null
-	};
-
-	private void MostrarError()
-	{
-		OnClear();
-		Display = "Error";
-	}
+	private static string Format(double x)
+		=> x.ToString("0.##", CultureInfo.InvariantCulture);
 
 	public event PropertyChangedEventHandler? PropertyChanged;
 	private void OnPropertyChanged([CallerMemberName] string? name = null)
