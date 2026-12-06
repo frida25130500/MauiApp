@@ -3,7 +3,7 @@ public partial class MainPage : ContentPage
 {
 	public MainPage()=>InitializeComponent();
 
-	void OnSaludar (object sender, EventArgs e)
+	void OnSaludar (object? sender, EventArgs e)
 	{
 		if (string.IsNullOrWhiteSpace(txtNombre.Text))
 		{
@@ -12,3 +12,4 @@ public partial class MainPage : ContentPage
 		}
 		lblResultado.Text=$"Hola, {txtNombre.Text}";
 	}
+}
